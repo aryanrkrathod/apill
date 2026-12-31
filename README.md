@@ -1,4 +1,4 @@
-# apill (Rust)
+# apill
 
 A tiny, zero-toolkit status tab, OSD, notification daemon, idle helper, clipboard manager, and hot-corner daemon for Wayland — built Hyprland-first (works on any `wlr-layer-shell` compositor: Hyprland, Sway, niri, river…).
 

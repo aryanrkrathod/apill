@@ -1,0 +1,352 @@
+// ============================================================================
+// apill — COMPLETE reference config (EVERY option apill supports)
+// ============================================================================
+// Hyprland-first. Defaults are active below; optional/opt-in features are
+// shown with `/-` so you can uncomment only what you want.
+//
+// Copy to ~/.config/apill/config.kdl.
+// Validate anytime with:  apill check
+// apill never rewrites your config; mouse changes go to state.kdl.
+//
+// Palette numbers 1-6 mean pywal color1..color6. Colors are "#rrggbb".
+
+// ---------------------------------------------------------------- includes
+// Optional: split parts into separate files if desired (paths are relative; ~/ works).
+// Merge order: included files top-to-bottom -> this file wins -> state.kdl.
+// /-include "theme.kdl"
+
+// ---------------------------------------------------------------- placement
+// Omit `monitor` to use the first monitor (list names with: apill monitor).
+// /-monitor "DP-1"
+// Omit `pos` to auto-place in the emptiest spot (or drag & drop the bar).
+// Side: top | bottom | left | right.  t: 0.0..1.0 along that edge.
+// /-pos side="bottom" t=1.0
+
+// ---------------------------------------------------------------- bar items
+// Built-in: ram  cpu  psi  net  time  battery  (plus custom `item` ids below)
+// Default: "ram" "time" "battery"
+items "ram" "cpu" "psi" "time" "battery"
+
+clock {
+    format "%H:%M"              // any strftime format, e.g. "%a %d %b %H:%M"
+}
+
+ram {
+    unit "Gi"                   // "Gi" | "Mi" | "percent" (alias: "%")
+    every 5                    // seconds between reads (1-3600; alias: `interval`)
+    adaptive true            // override behavior.adaptive-refresh (true | false)
+}
+
+cpu {
+    every 3                     // seconds between CPU % reads (2-600; alias: `interval`)
+    adaptive true            // override behavior.adaptive-refresh (true | false)
+}
+
+psi {
+    every 10                    // seconds between /proc/pressure/cpu reads (2-600; alias: `interval`)
+    digits true                 // true: show avg10 % (changes every 1%); false: icon only
+    threshold 10                // avg10 % scale for 3-bar `psi` icon (1-100; red at 2.5x)
+    adaptive true            // override behavior.adaptive-refresh (true | false)
+}
+
+// Network upload/download speed (add "net" to `items` above to show it).
+/-net {
+    every 2                     // seconds between /proc/net/dev reads (1-600; alias: `interval`)
+    // interface "wlan0"        // omit to sum physical hardware interfaces (or non-lo)
+    // adaptive true            // override behavior.adaptive-refresh (true | false)
+}
+
+battery {
+    low-percent 15              // battery icon turns red at or below this (0-100)
+    adaptive true            // override behavior.adaptive-refresh (true | false)
+
+    // Repeatable low-battery alerts (checked once per minute while discharging).
+    // Fires once per discharge; re-arms after charging or climbing >2% above threshold.
+    /-alert 20
+    /-alert 10 "hyprlock"
+    /-alert 5 "systemctl hibernate"
+}
+
+// Charging shows the moment you plug in or unplug: apill listens to kernel events.
+//
+// Custom command elements (run via `sh -c`, killed after 5 s; first line shown, max 24 chars).
+// Add the id to `items` above to display it.
+// Built-in icons: chip triangles none dot bolt disk temp bar ram cpu psi clock gauge pulse arrows chevrons
+// (or type 1-3 characters, e.g. a Nerd Font glyph).
+/-item "vpn" {
+    icon "dot"                  // default: "dot"
+    command "nmcli -t -f TYPE,STATE con show --active | grep -q vpn && echo up || echo off"
+    interval 10                 // seconds between runs (0-86400); 0 = only on `apill update vpn`
+    // adaptive true            // override behavior.adaptive-refresh (true | false)
+}
+
+// Event-based item: the command keeps running and each line it prints is shown. No polling.
+/-item "net-state" {
+    icon "dot"
+    listen true
+    command "nmcli -t general status | cut -d: -f1; nmcli monitor | while read -r _; do nmcli -t general status | cut -d: -f1; done"
+}
+// From a script or keybind you can also push text directly:  apill update vpn "on"
+
+
+// ---------------------------------------------------------------- behavior
+behavior {
+    contract-on-hover true      // shrink bar to a thin strip on hover (clicks pass through)
+    hover-delay-ms 80           // pointer rest time before contracting (0-3000)
+    hold-ms 2000                // stay contracted after pointer leaves (300-30000)
+    popup-seconds 2.5           // duration of internal OSD popups (0.5-30)
+    show-over-fullscreen false  // true: draw bar above fullscreen windows (Overlay layer)
+    adaptive-refresh true       // back off unchanged items up to 4x; reset on change
+
+    // auto-hide true       // false = bar always visible (default); toggle with `apill hide`
+    // slide-ms 200         // animation length in ms (0-2000; 0 = instant)
+}
+// Legacy top-level alias also accepted: hold-ms 2000
+
+// ---------------------------------------------------------------- internal OSD popups
+// These popups are NOT saved to notifications.json (only real D-Bus notifications are).
+osd {
+    volume true                 // PipeWire / PulseAudio volume popup (via pactl)
+    brightness true             // backlight popup (via sysfs inotify)
+    music true                  // track-change popup (via playerctl)
+    mic true                    // mic mute / unmute popup (via pactl)
+    caps true                   // Caps Lock popup (needs read access to /dev/input/event*)
+    charging true               // "Charging" / "On battery" popup on plug and unplug
+}
+
+// ---------------------------------------------------------------- notifications (D-Bus daemon)
+// Replaces mako / dunst / swaync (`org.freedesktop.Notifications`).
+// Shortcut to disable completely: `notifications false`
+// Only REAL D-Bus notifications are logged to ~/.local/state/apill/notifications.json.
+notifications {
+    enabled true                // run the D-Bus notification daemon (default: true)
+    dnd false                   // do-not-disturb: hides popups, still saves history
+
+    // Placement & stacking (mako-style)
+    position "top-right"        // top-right | top-left | bottom-right | bottom-left
+                                // top-center | bottom-center | center-left | center-right | center
+    layer "top"                 // overlay | top | bottom | background (critical always uses overlay)
+    // output "DP-1"            // omit to follow the bar's monitor
+    sort "newest"               // newest (alias: desc) | oldest (alias: asc)
+    width 340                   // card width in px (200-800)
+    max-visible 4               // max stacked cards on screen (1-12)
+    margin 12                   // sets both margin-x and margin-y in px (0-200)
+    margin-x 12                 // horizontal edge margin in px (0-200; overrides margin)
+    margin-y 12                 // vertical edge margin in px (0-200; overrides margin)
+    gap 8                       // space between stacked cards in px (0-40)
+
+    // Timing
+    timeout-ms 10000             // default auto-dismiss in ms; 0 = persistent (alias: default-timeout; 0-60000)
+    ignore-timeout false        // true: ignore app timeout hints and always use timeout-ms
+
+    // Card layout & content (SwayNC-style)
+    padding 12                  // inner card padding in px (4-32)
+    border-size 1               // border thickness in px (0-8)
+    // border-radius 10         // omit to inherit shape.radius (0-32)
+    accent-bar true             // left urgency/accent bar
+    show-app-name true          // display sending app name
+    show-time true              // display arrival time (HH:MM)
+    markup true                 // strip Pango/HTML markup tags
+    actions true                // display clickable action buttons
+
+    // Mouse button actions: invoke-default | dismiss | dismiss-all | none
+    on-button-left "invoke-default"
+    on-button-middle "dismiss-all"
+    on-button-right "dismiss"
+
+    // Optional color overrides (omit to follow pywal / colors{} automatically)
+    // background-color "#1c1c1f"
+    // text-color "#ededed"
+    // border-color "#80a6eb"
+    // critical-color "#f26666"
+
+    // Optional images / app icon thumbnails on cards
+    // images true              // default: true
+    // image-size 48            // thumbnail size in px (16-128)
+
+    // Transparency (0.0 = clear, 1.0 = solid; omit to follow colors.opacity)
+    opacity 0.85
+    // border-opacity 0.40
+    blur true
+
+    // Persistent JSON history
+    history-max 100             // max entries in notifications.json (1-1000)
+}
+
+// ---------------------------------------------------------------- hot corners
+// Invisible corner surfaces with zero polling while idle.
+// Default layer is "overlay" so corners keep registering pointer events above rofi/wofi/fullscreen.
+// Each corner can be a string (`top-left "cmd"`) OR a full gesture block.
+hot-corners {
+    size 6                      // corner trigger square size in px (1-20)
+    layer "overlay"             // overlay | top | bottom | background
+    dwell-ms 15                // default rest time before `enter` fires (0-5000)
+    hold-ms 400                 // default hold time for left-hold / right-hold (100-5000)
+    cooldown-ms 800             // min delay before `enter` can fire again (0-10000)
+
+    scroll-steps 3          // run again after 3 more wheel notches (default 1)
+    scroll-reset-ms 1000    // a pause this long starts a new scroll
+
+
+    top-left {
+        enter "apanel open ~/.config/apanel/control_centre.tsx"
+    }
+
+    top-right {
+        left-click "hyprctl dispatch \"hl.dsp.window.fullscreen()\" | grep -qx ok || hyprctl dispatch fullscreen 0"
+        middle-click "hyprctl dispatch \"hl.dsp.window.close()\" | grep -qx ok || hyprctl dispatch killactive"
+        right-click "f=\"$XDG_RUNTIME_DIR/apill-scratch\"; set -- $(hyprctl activewindow | awk '/^Window /{a=$2} /^[ \\t]*workspace: /{print a, $2}'); if [ -n \"$1\" ]; then [ \"$2\" -gt 0 ] && echo \"$1 $2\" >> \"$f\"; hyprctl dispatch \"hl.dsp.window.move({ workspace = 'special:magic', follow = false })\" | grep -qx ok || hyprctl dispatch movetoworkspacesilent special:magic; else f=\"$XDG_RUNTIME_DIR/apill-scratch\"; c=$(hyprctl activeworkspace | awk 'NR==1{print $3}'); for a in $(hyprctl clients | awk '/^Window /{a=$2} /workspace: .*\\(special:magic\\)$/{print a}'); do w=$(awk -v a=\"$a\" '$1==a{w=$2} END{print w}' \"$f\" 2>/dev/null); w=${w:-$c}; hyprctl dispatch \"hl.dsp.window.move({ workspace = '$w', window = 'address:0x$a', follow = false })\" | grep -qx ok || hyprctl dispatch movetoworkspacesilent \"$w,address:0x$a\"; done; rm -f \"$f\"; fi"
+        right-hold "f=\"$XDG_RUNTIME_DIR/apill-scratch\"; c=$(hyprctl activeworkspace | awk 'NR==1{print $3}'); for a in $(hyprctl clients | awk '/^Window /{a=$2} /workspace: .*\\(special:magic\\)$/{print a}'); do w=$(awk -v a=\"$a\" '$1==a{w=$2} END{print w}' \"$f\" 2>/dev/null); w=${w:-$c}; hyprctl dispatch \"hl.dsp.window.move({ workspace = '$w', window = 'address:0x$a', follow = false })\" | grep -qx ok || hyprctl dispatch movetoworkspacesilent \"$w,address:0x$a\"; done; rm -f \"$f\""
+
+        scroll-up "sh ~/.config/apill/ws.sh up"
+        scroll-down "sh ~/.config/apill/ws.sh down"
+    }
+}
+
+// ---------------------------------------------------------------- idle actions
+// Uses compositor ext-idle-notify-v1 (zero timers in apill).
+// Repeatable: `after SECONDS "command"` with optional `resume="command"`.
+/-idle {
+    after 300 "hyprlock"                                                // 1-86400 s
+    after 600 "hyprctl dispatch dpms off" resume="hyprctl dispatch dpms on"
+}
+
+// ---------------------------------------------------------------- clipboard history
+// Uses wlr-data-control. Text and pictures; skips password-manager secret offers.
+// The history lives on disk (one private file per entry), not in memory.
+// Only active when this block (or bare `clipboard` flag) is present.
+// Open picker with: apill clipboard   (also: list | select N | clear)
+clipboard {
+    max-entries 50              // entries kept in history (1-1000)
+    max-bytes 65536             // ignore text larger than this in bytes (256-4000000)
+    images true                 // keep copied pictures too (png jpeg webp gif bmp)
+    max-image-bytes 10485760    // ignore pictures larger than this (up to 67108864)
+    rows 12                     // visible rows in picker popup (3-30)
+    persist false               // true: keep across restarts in ~/.local/state/apill/clipboard/
+                                // false: ~/.cache/apill/clipboard/, wiped on quit and on start
+
+    // picker window look
+    blur true
+    width 440                   // 320-1200
+    row-height 32               // 22-64
+    opacity 0.97                // 0.0-1.0
+    radius 16                   // 0-40
+    border-width 1              // 0-8
+    border-opacity 0.85         // 0.0-1.0
+    // background "#1c1c1f"
+}
+
+// ---------------------------------------------------------------- colors & theme
+colors {
+    source "pywal"              // "pywal" (watches ~/.cache/wal/colors.json live) | "fixed"
+    background "#1c1c1f"        // fixed color / fallback when pywal file is missing
+    foreground "#ededed"
+    green "#73d980"
+    red "#f26666"
+    palette "#d97373" "#80c78c" "#e0c273" "#80a6eb" "#b894e6" "#80cbd9" // exactly 6 colors
+    accent 4                    // palette index 1-6 for rim, separators, tint
+    opacity 0.94                // background opacity (0.0-1.0)
+}
+
+// Palette index (1-6) for each built-in item (and any custom `item` id).
+item-colors {
+    ram 4
+    cpu 3
+    psi 6
+    // net 3
+    time 5
+    battery 2
+    // vpn 4
+}
+
+// Optional icon override per built-in item (built-in icon name, or 1-3 chars / Nerd Font glyph).
+// Defaults: ram "ram", cpu "cpu", psi "chip", net "arrows", time "clock", battery "battery"
+/-item-icons {
+    ram "ram"
+    cpu "cpu"
+    psi "psi"                   // 3-bar pressure meter (colors by threshold)
+    net "arrows"
+    time "clock"
+}
+
+// Palette index (1-6) for internal OSD popups.
+popup-colors {
+    volume 4
+    brightness 3
+    music 5
+}
+
+// ---------------------------------------------------------------- font, shape & glow
+font {
+    family "Sans"               // any fontconfig family
+    size 9                      // point size (5-40)
+}
+
+shape {
+    radius 12                   // corner radius in px (0-40); also used by notifications
+    strip 6                     // contracted strip thickness in px (2-40)
+    edge-margin 10              // min distance from screen corners in px (0-200)
+}
+
+// ---------------------------------------------------------------- the pill (bar)
+// To use the compact look, delete the `/-` in front of the second block.
+// The later `pill` block replaces this one as a whole.
+pill {
+    style "tab"                 // tab (attached to the edge) | floating
+    margin 6                    // gap to the screen edge when floating (0-200)
+    padding-x 16                // space at both ends (0-80)
+    padding-y 6                 // space above and below the content (0-40)
+    spacing 22                  // space between items (2-80)
+    icon-gap 7                  // space between icon and text (0-40)
+    icon-size 13                // 8-40
+    separator-style "line"      // line | dot | none
+    separator-opacity 0.32      // 0.0-1.0
+    bold true
+    gradient true
+    border-width 1              // 0 = no border (0-8)
+    border-opacity 0.5          // 0.0-1.0
+    blur false                  // blur behind the bar (needs opacity below 1 and a compositor that can)
+    // radius 12                // omit to use shape.radius
+    // opacity 0.94             // 0.0-1.0; omit to use colors.opacity
+    // background "#1c1c1f"     // omit to follow pywal / colors{}
+    // text-color "#ededed"
+    // border-color "#80a6eb"
+}
+
+// compact: less unused space, cleaner
+/-pill {
+    style "tab"
+    padding-x 9
+    padding-y 2
+    spacing 12
+    icon-gap 4
+    icon-size 12
+    separator-style "dot"
+    separator-opacity 0.55
+    border-width 1
+    border-opacity 0.35
+    radius 9
+}
+
+// ---------------------------------------------------------------- right-click menu
+menu {
+    blur false
+    opacity 0.97                // 0.0-1.0
+    radius 9                    // 0-40
+    border-width 1              // 0-8
+    border-opacity 0.45         // 0.0-1.0
+    // background "#1c1c1f"
+}
+
+// `blur true` asks the compositor to blur behind that window (ext-background-effect-v1:
+// Hyprland 0.56+, with decoration.blur enabled). On compositors without it, use their
+// own layer rules; namespaces: apill, apill-notify, apill-clipboard.
+
+glow                            // soft glow along bar rim (write /-glow to disable)
+
+popup {
+    // opacity 0.85             // bar background while a volume / brightness / song popup is up
+    slider-length 84            // volume/brightness slider length in px (20-600)
+    song-max-width 260          // max song text width on horizontal bar (60-2000)
+    song-max-height 190         // max song text height on vertical bar (60-2000)
+}
